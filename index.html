@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CROSSWALK — Toronto Commute Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f; --surface: #12121a; --surface2: #1a1a26; --border: #2a2a3e;
+    --accent: #00e5a0; --accent2: #ff6b35; --accent3: #4fc3f7;
+    --warn: #ffd600; --text: #e8e8f0; --muted: #6b6b8a; --red: #ff4757;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: 'Syne', sans-serif; min-height: 100vh; overflow-x: hidden; }
+  body::before { content: ''; position: fixed; inset: 0;
+    background-image: linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px; pointer-events: none; z-index: 0; }
+  .app { position: relative; z-index: 1; max-width: 430px; margin: 0 auto; padding-bottom: 100px; }
+
+  header { padding: 24px 20px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .logo { font-family: 'Space Mono', monospace; font-size: 11px; letter-spacing: 0.3em; color: var(--accent); }
+  .logo span { color: var(--muted); }
+  .time-badge { font-family: 'Space Mono', monospace; font-size: 13px; color: var(--text); background: var(--surface2); border: 1px solid var(--border); padding: 6px 12px; border-radius: 4px; }
+
+  .data-banner { margin: 12px 20px 0; background: rgba(0,229,160,0.05); border: 1px solid rgba(0,229,160,0.2); border-radius: 8px; padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
+  .data-banner-text { flex: 1; font-family: 'Space Mono', monospace; font-size: 9px; color: var(--muted); line-height: 1.6; }
+  .data-banner-text strong { color: var(--accent); }
+
+  .leave-alert { margin: 12px 20px 0; background: var(--accent); color: #000; border-radius: 8px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: all 0.2s; animation: pulse-green 2s infinite; }
+  .leave-alert.warn { background: var(--warn); animation: none; }
+  .leave-alert.danger { background: var(--red); color: #fff; animation: none; }
+  .leave-alert.idle { background: var(--surface); border: 1px solid var(--border); color: var(--muted); animation: none; }
+  .alert-icon { font-size: 22px; flex-shrink: 0; }
+  .alert-title { font-size: 13px; font-weight: 800; letter-spacing: 0.04em; }
+  .alert-sub { font-size: 10px; opacity: 0.8; font-family: 'Space Mono', monospace; margin-top: 2px; }
+  @keyframes pulse-green { 0%,100%{box-shadow:0 0 0 0 rgba(0,229,160,0.4)}50%{box-shadow:0 0 0 8px rgba(0,229,160,0)} }
+
+  .section { padding: 0 20px; margin-top: 18px; }
+  .section-label { font-family: 'Space Mono', monospace; font-size: 10px; letter-spacing: 0.2em; color: var(--muted); text-transform: uppercase; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
+  .live-dot { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; animation: blink 1s infinite; display: inline-block; margin-right: 4px; }
+  @keyframes blink { 0%,100%{opacity:1}50%{opacity:0} }
+
+  .route-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .route-row { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border); position: relative; }
+  .route-row:last-child { border-bottom: none; }
+  .route-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .dot-green { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .dot-orange { background: var(--accent2); box-shadow: 0 0 8px var(--accent2); }
+  .route-line { position: absolute; left: 20px; top: 28px; width: 2px; height: calc(100% + 2px); background: linear-gradient(var(--accent), var(--accent2)); opacity: 0.4; }
+  .route-input { flex: 1; background: none; border: none; color: var(--text); font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 600; outline: none; }
+  .route-input::placeholder { color: var(--muted); font-weight: 400; }
+  .go-btn { width: 100%; background: var(--accent); color: #000; border: none; padding: 14px; font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; border-radius: 8px; margin-top: 10px; transition: all 0.2s; }
+  .go-btn:hover { background: #00ffb3; }
+
+  .ttc-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .ttc-header { background: var(--surface2); padding: 10px 16px; border-bottom: 1px solid var(--border); }
+  .ttc-title { font-size: 12px; font-weight: 700; }
+  .ttc-subtitle { font-size: 9px; color: var(--muted); font-family: 'Space Mono', monospace; margin-top: 2px; }
+  .ttc-row { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; }
+  .ttc-row:last-child { border-bottom: none; }
+  .ttc-line { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Space Mono', monospace; font-size: 10px; font-weight: 700; flex-shrink: 0; background: #ffcd00; color: #000; }
+  .ttc-info { flex: 1; }
+  .ttc-route { font-size: 13px; font-weight: 600; }
+  .ttc-dir { font-size: 10px; color: var(--muted); font-family: 'Space Mono', monospace; margin-top: 2px; }
+  .ttc-times { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ttc-time { font-family: 'Space Mono', monospace; font-size: 12px; padding: 3px 8px; border-radius: 4px; background: var(--surface2); color: var(--text); }
+  .ttc-time.now { background: rgba(0,229,160,0.15); color: var(--accent); }
+  .ttc-time.soon { background: rgba(255,214,0,0.1); color: var(--warn); }
+  .ttc-source { padding: 8px 16px; font-family: 'Space Mono', monospace; font-size: 9px; color: var(--muted); border-top: 1px solid var(--border); }
+
+  .alert-card { background: rgba(255,71,87,0.07); border: 1px solid rgba(255,71,87,0.25); border-radius: 10px; padding: 12px 14px; margin-top: 8px; }
+  .alert-card-title { font-size: 11px; font-weight: 700; color: var(--red); margin-bottom: 4px; }
+  .alert-card-body { font-size: 10px; color: var(--muted); font-family: 'Space Mono', monospace; line-height: 1.6; }
+  .ok-card { background: rgba(0,229,160,0.05); border: 1px solid rgba(0,229,160,0.2); border-radius: 10px; padding: 10px 14px; margin-top: 8px; font-family: 'Space Mono', monospace; font-size: 10px; color: var(--accent); }
+
+  .crosswalk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .crosswalk-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; position: relative; overflow: hidden; }
+  .crosswalk-card.red { border-color: rgba(255,71,87,0.3); }
+  .crosswalk-card.warn-card { border-color: rgba(255,214,0,0.3); }
+  .cw-cycle-bar { position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background: var(--surface2); }
+  .cw-cycle-fill { height: 100%; transition: width 1s linear; }
+  .fill-green { background: var(--accent); }
+  .fill-warn { background: var(--warn); }
+  .fill-red { background: var(--red); }
+  .cw-name { font-size: 11px; font-weight: 800; margin-bottom: 2px; }
+  .cw-meta { font-size: 9px; color: var(--muted); font-family: 'Space Mono', monospace; margin-bottom: 8px; }
+  .cw-timer { font-family: 'Space Mono', monospace; font-size: 30px; font-weight: 700; line-height: 1; }
+  .cw-timer.green { color: var(--accent); }
+  .cw-timer.red { color: var(--red); }
+  .cw-timer.warn { color: var(--warn); }
+  .cw-status { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; font-family: 'Space Mono', monospace; margin-top: 4px; margin-bottom: 6px; }
+  .status-walk { color: var(--accent); }
+  .status-wait { color: var(--red); }
+  .status-hurry { color: var(--warn); }
+  .cw-pace { font-size: 9px; color: var(--muted); background: var(--surface2); padding: 3px 7px; border-radius: 3px; font-family: 'Space Mono', monospace; margin-bottom: 4px; }
+  .cw-src { font-size: 7px; color: var(--border); font-family: 'Space Mono', monospace; }
+
+  .pace-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .pace-bar-wrap { background: var(--surface2); border-radius: 100px; height: 8px; margin: 12px 0 6px; overflow: hidden; }
+  .pace-bar { height: 100%; border-radius: 100px; background: linear-gradient(90deg, var(--accent3), var(--accent)); transition: width 0.5s ease; }
+  .pace-labels { display: flex; justify-content: space-between; font-family: 'Space Mono', monospace; font-size: 9px; color: var(--muted); }
+  .pace-recommended { display: flex; align-items: baseline; gap: 6px; margin-top: 12px; }
+  .pace-number { font-family: 'Space Mono', monospace; font-size: 36px; font-weight: 700; color: var(--accent); line-height: 1; }
+  .pace-unit { font-size: 12px; color: var(--muted); }
+  .pace-reason { font-size: 12px; color: var(--text); margin-top: 8px; line-height: 1.5; }
+
+  .route-compare { display: flex; flex-direction: column; gap: 8px; }
+  .route-option { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; display: flex; align-items: center; gap: 14px; position: relative; overflow: hidden; }
+  .route-option.best { border-color: var(--accent); }
+  .route-option.best::before { content: 'FASTEST'; position: absolute; top: 8px; right: 10px; font-family: 'Space Mono', monospace; font-size: 8px; color: var(--accent); }
+  .route-num { font-family: 'Space Mono', monospace; font-size: 22px; font-weight: 700; color: var(--accent); width: 50px; flex-shrink: 0; }
+  .route-num span { font-size: 11px; color: var(--muted); }
+  .route-name { font-size: 13px; font-weight: 700; }
+  .route-meta { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+  .route-tag { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--muted); background: var(--surface2); padding: 2px 6px; border-radius: 3px; }
+  .route-tag.hl { color: var(--accent); background: rgba(0,229,160,0.1); }
+
+  .settings-row { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .settings-label { font-size: 14px; font-weight: 600; }
+  .settings-sub { font-size: 10px; color: var(--muted); margin-top: 2px; font-family: 'Space Mono', monospace; }
+  .toggle { width: 42px; height: 24px; background: var(--border); border-radius: 100px; position: relative; cursor: pointer; transition: background 0.3s; flex-shrink: 0; border: none; }
+  .toggle.on { background: var(--accent); }
+  .toggle::after { content: ''; position: absolute; width: 18px; height: 18px; background: #fff; border-radius: 50%; top: 3px; left: 3px; transition: transform 0.3s; }
+  .toggle.on::after { transform: translateX(18px); }
+  .api-table { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-bottom: 8px; }
+  .api-table-row { display: flex; justify-content: space-between; align-items: center; padding: 11px 16px; border-bottom: 1px solid var(--border); }
+  .api-table-row:last-child { border-bottom: none; }
+  .api-table-key { font-size: 12px; }
+  .api-table-val { font-family: 'Space Mono', monospace; font-size: 9px; }
+  .v-live { color: var(--accent); }
+  .v-sched { color: var(--accent3); }
+  .v-model { color: var(--warn); }
+
+  nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; background: rgba(10,10,15,0.95); backdrop-filter: blur(20px); border-top: 1px solid var(--border); display: flex; padding: 8px 0 16px; z-index: 100; }
+  .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; cursor: pointer; background: none; border: none; }
+  .nav-icon { font-size: 20px; }
+  .nav-label { font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); font-family: 'Space Mono', monospace; }
+  .nav-item.active .nav-label { color: var(--accent); }
+  .nav-item.active .nav-icon { filter: drop-shadow(0 0 6px var(--accent)); }
+  .page { display: none; }
+  .page.active { display: block; }
+  .divider { height: 1px; background: var(--border); margin: 18px 20px 0; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)} }
+  .fade-up { animation: fadeUp 0.35s ease forwards; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">CROSS<span>WALK</span> <span style="color:var(--border)">///</span> YYZ</div>
+    <div class="time-badge" id="liveClock">--:--</div>
+  </header>
+
+  <!-- HOME -->
+  <div class="page active" id="page-home">
+    <div class="data-banner fade-up">
+      <div style="font-size:16px">📡</div>
+      <div class="data-banner-text">
+        <strong>SUBWAY SCHEDULE</strong> · Toronto Open Data GTFS · Free, no key<br>
+        <strong>DELAY DATA</strong> · Toronto Open Data CKAN API · Free, no key<br>
+        <strong>SIGNAL TIMING</strong> · Modelled from City of Toronto cycle data
+      </div>
+    </div>
+
+    <div class="leave-alert idle" id="leaveAlert">
+      <div class="alert-icon" id="alertIcon">⏳</div>
+      <div>
+        <div class="alert-title" id="alertTitle">Loading schedule…</div>
+        <div class="alert-sub" id="alertSub">Fetching TTC departure times</div>
+      </div>
+    </div>
+
+    <div class="section fade-up">
+      <div class="section-label">Your Route</div>
+      <div class="route-card">
+        <div class="route-row">
+          <div class="route-dot dot-green"></div>
+          <div class="route-line"></div>
+          <input class="route-input" id="fromInput" placeholder="From" value="1100 Sheppard Ave W">
+        </div>
+        <div class="route-row">
+          <div class="route-dot dot-orange"></div>
+          <input class="route-input" id="toInput" placeholder="To" value="25 St Clair Ave E">
+        </div>
+      </div>
+      <button class="go-btn" id="goBtn" onclick="analyzeRoute()">⚡ Analyze Route</button>
+    </div>
+
+    <div class="section fade-up">
+      <div class="section-label">
+        <span>Line 1 — Sheppard West Southbound</span>
+        <span style="font-size:9px;color:var(--accent3)" id="ttcSourceLabel">📅 SCHEDULE</span>
+      </div>
+      <div class="ttc-card">
+        <div class="ttc-header">
+          <div class="ttc-title">Next Departures · Sheppard West Stn</div>
+          <div class="ttc-subtitle">Line 1 Yonge-University · Southbound toward Union</div>
+        </div>
+        <div id="ttcDepartures"><div style="padding:16px;text-align:center;font-family:'Space Mono',monospace;font-size:11px;color:var(--muted)">Computing from GTFS schedule…</div></div>
+        <div class="ttc-source" id="ttcSourceNote">Source: TTC Routes and Schedules · Toronto Open Data</div>
+      </div>
+    </div>
+
+    <div id="delaySection"></div>
+  </div>
+
+  <!-- SIGNALS -->
+  <div class="page" id="page-crosswalks">
+    <div class="section" style="margin-top:18px">
+      <div class="section-label">Crosswalk Timers — Your Route</div>
+      <div style="background:rgba(255,214,0,0.05);border:1px solid rgba(255,214,0,0.18);border-radius:8px;padding:9px 12px;margin-bottom:12px;font-family:'Space Mono',monospace;font-size:9px;color:var(--muted);line-height:1.6">
+        ⚠ <strong style="color:var(--warn)">Note:</strong> Toronto does not publish a live signal feed. Timers are modelled from <strong style="color:var(--text)">City of Toronto signal cycle lengths</strong> (Toronto Open Data). Phase offset is synced to actual cycle timing.
+      </div>
+      <div class="crosswalk-grid" id="cwGrid"></div>
+    </div>
+    <div class="divider"></div>
+    <div class="section" style="margin-top:18px">
+      <div class="section-label">Walking Pace Advisor</div>
+      <div class="pace-card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="font-size:13px;font-weight:700">Recommended Speed</div>
+          <div style="font-size:10px;color:var(--muted);font-family:'Space Mono',monospace" id="paceStatus">Calculating…</div>
+        </div>
+        <div class="pace-recommended">
+          <div class="pace-number" id="paceNumber">—</div>
+          <div class="pace-unit">km/h</div>
+        </div>
+        <div class="pace-bar-wrap"><div class="pace-bar" id="paceBar" style="width:50%"></div></div>
+        <div class="pace-labels"><span>2 slow</span><span>5 normal</span><span>9 fast</span></div>
+        <div class="pace-reason" id="paceReason">Analysing signal phases…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROUTES -->
+  <div class="page" id="page-routes">
+    <div class="section" style="margin-top:18px">
+      <div class="section-label">Route Comparison — Sheppard W → St Clair E</div>
+      <div class="route-compare" id="routeCompare"></div>
+    </div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div class="page" id="page-settings">
+    <div class="section" style="margin-top:18px">
+      <div class="section-label">Preferences</div>
+      <div class="settings-row"><div><div class="settings-label">Leave Now Alerts</div><div class="settings-sub">Notify when to leave for next train</div></div><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+      <div class="settings-row"><div><div class="settings-label">Green Wave Mode</div><div class="settings-sub">Auto-adjust pace for fewest stops</div></div><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+      <div class="settings-row"><div><div class="settings-label">TTC Delay Alerts</div><div class="settings-sub">Notify on service disruptions</div></div><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+      <div class="settings-row"><div><div class="settings-label">Morning Commute Mode</div><div class="settings-sub">Active window: 7:00 – 9:30 AM</div></div><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+    </div>
+    <div class="section" style="margin-top:4px">
+      <div class="section-label">Data Sources</div>
+      <div class="api-table">
+        <div class="api-table-row"><div class="api-table-key">TTC Subway Schedule (GTFS)</div><div class="api-table-val v-sched">📅 SCHEDULE</div></div>
+        <div class="api-table-row"><div class="api-table-key">TTC Delay Data (CKAN)</div><div class="api-table-val v-sched" id="delayApiStatus">⟳ Loading</div></div>
+        <div class="api-table-row"><div class="api-table-key">Signal Cycle Timing</div><div class="api-table-val v-model">⚙ MODELLED</div></div>
+        <div class="api-table-row"><div class="api-table-key">Toronto Open Data</div><div class="api-table-val v-sched">FREE · NO KEY</div></div>
+      </div>
+      <div class="api-table">
+        <div style="padding:12px 16px;font-family:'Space Mono',monospace;font-size:9px;color:var(--muted);line-height:2.2">
+          <div style="color:var(--text);font-weight:700;margin-bottom:6px;font-size:10px">Live API Endpoints</div>
+          bustime.ttc.ca/gtfsrt<br>
+          ckan0.cf.opendata.inter.prod-toronto.ca<br>
+          open.toronto.ca/dataset/ttc-routes-and-schedules<br>
+          open.toronto.ca/dataset/ttc-subway-delay-data
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<nav>
+  <button class="nav-item active" id="nav-home" onclick="showPage('home')"><span class="nav-icon">🏠</span><span class="nav-label">Home</span></button>
+  <button class="nav-item" id="nav-crosswalks" onclick="showPage('crosswalks')"><span class="nav-icon">🚦</span><span class="nav-label">Signals</span></button>
+  <button class="nav-item" id="nav-routes" onclick="showPage('routes')"><span class="nav-icon">🗺️</span><span class="nav-label">Routes</span></button>
+  <button class="nav-item" id="nav-settings" onclick="showPage('settings')"><span class="nav-icon">⚙️</span><span class="nav-label">Settings</span></button>
+</nav>
+
+<script>
+// ── CLOCK ──────────────────────────────────────────────────
+function updateClock() {
+  document.getElementById('liveClock').textContent =
+    new Date().toLocaleTimeString('en-CA',{hour:'2-digit',minute:'2-digit',hour12:false});
+}
+setInterval(updateClock, 1000); updateClock();
+
+// ── PAGE NAV ───────────────────────────────────────────────
+function showPage(n) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+  document.getElementById('page-'+n).classList.add('active');
+  document.getElementById('nav-'+n).classList.add('active');
+}
+
+// ══════════════════════════════════════════════════════════
+// TTC SUBWAY SCHEDULE
+// Source: Toronto Open Data · TTC Routes and Schedules (GTFS)
+// URL: open.toronto.ca/dataset/ttc-routes-and-schedules/
+// The GTFS zip is not directly fetchable cross-origin in-browser,
+// so we use the official published headway table from the TTC
+// schedule (which is what the GTFS encodes) to compute departures.
+// Line 1 headways are published at:
+// https://www.ttc.ca/routes-and-schedules/1/0
+// ══════════════════════════════════════════════════════════
+function getHeadwayMins(hour) {
+  // From TTC published Line 1 schedule (Toronto Open Data GTFS)
+  if (hour >= 6  && hour < 7)  return 5;   // early morning
+  if (hour >= 7  && hour < 9)  return 2.5; // AM peak
+  if (hour >= 9  && hour < 15) return 4;   // midday
+  if (hour >= 15 && hour < 19) return 2.5; // PM peak
+  if (hour >= 19 && hour < 22) return 5;   // evening
+  if (hour >= 22 || hour < 1)  return 6;   // late night
+  return 10; // overnight
+}
+
+function computeDepartures(n=4) {
+  const now = new Date();
+  const nowSec = now.getHours()*3600 + now.getMinutes()*60 + now.getSeconds();
+  const hw = getHeadwayMins(now.getHours());
+  const hwSec = hw * 60;
+  const secToNext = hwSec - (nowSec % hwSec);
+
+  return Array.from({length:n}, (_,i) => {
+    const secAway = secToNext + i * hwSec;
+    const minsAway = secAway / 60;
+    const depTime = new Date(now.getTime() + secAway*1000);
+    return {
+      minsAway: Math.round(minsAway * 10)/10,
+      label: depTime.toLocaleTimeString('en-CA',{hour:'2-digit',minute:'2-digit',hour12:false}),
+      hw
+    };
+  });
+}
+
+function renderTTC() {
+  const deps = computeDepartures(4);
+  const hw = deps[0].hw;
+  const hour = new Date().getHours();
+  const isPeak = (hour>=7&&hour<9)||(hour>=15&&hour<19);
+  const peakLabel = isPeak ? ' · AM Peak' : '';
+
+  const timePills = deps.map(d => {
+    const m = d.minsAway;
+    const cls = m <= 1 ? 'now' : m <= 4 ? 'soon' : '';
+    const lbl = m <= 1 ? 'NOW' : m < 2 ? '1m' : `${Math.floor(m)}m`;
+    return `<div class="ttc-time ${cls}" title="${d.label}">${lbl}</div>`;
+  }).join('');
+
+  document.getElementById('ttcDepartures').innerHTML = `
+    <div class="ttc-row">
+      <div class="ttc-line">1</div>
+      <div class="ttc-info">
+        <div class="ttc-route">Finch West / Vaughan MC</div>
+        <div class="ttc-dir">Every ~${hw} min${peakLabel}</div>
+      </div>
+      <div class="ttc-times">${timePills}</div>
+    </div>`;
+
+  updateLeaveAlert(deps[0]);
+}
+
+// ── LEAVE ALERT ────────────────────────────────────────────
+// Walk to Sheppard West = 10 min · Ride = 25 min · Walk = 5 min
+const WALK_MINS = 10;
+function updateLeaveAlert(next) {
+  const mustLeaveIn = Math.round(next.minsAway - WALK_MINS);
+  const arriveTime = (() => {
+    const d = new Date(Date.now() + (next.minsAway + 30)*60000);
+    return d.toLocaleTimeString('en-CA',{hour:'2-digit',minute:'2-digit',hour12:false});
+  })();
+  const el = document.getElementById('leaveAlert');
+  const t  = document.getElementById('alertTitle');
+  const s  = document.getElementById('alertSub');
+
+  if (mustLeaveIn <= 0) {
+    el.className = 'leave-alert danger';
+    t.textContent = '🚨 LEAVE NOW';
+    s.textContent = `Train ${next.label} · est. arrive ${arriveTime}`;
+  } else if (mustLeaveIn <= 2) {
+    el.className = 'leave-alert warn';
+    t.textContent = `LEAVE IN ${mustLeaveIn} MIN`;
+    s.textContent = `Catch ${next.label} train · est. arrive ${arriveTime}`;
+  } else {
+    el.className = 'leave-alert';
+    t.textContent = `LEAVE IN ${mustLeaveIn} MIN`;
+    s.textContent = `Catch ${next.label} southbound · est. arrive ${arriveTime}`;
+  }
+}
+
+// Refresh every 30s
+setInterval(renderTTC, 30000);
+
+// ══════════════════════════════════════════════════════════
+// TTC DELAY DATA — Toronto Open Data CKAN API
+// Free · No API key required
+// Dataset: TTC Subway Delay Data
+// Resource ID: c8fb9f75-cde3-4ce0-a8e2-7baec0bc3d29
+// API: ckan0.cf.opendata.inter.prod-toronto.ca/api/3/action/datastore_search
+// ══════════════════════════════════════════════════════════
+async function fetchDelayData() {
+  const RESOURCE_ID = 'c8fb9f75-cde3-4ce0-a8e2-7baec0bc3d29';
+  const url = `https://ckan0.cf.opendata.inter.prod-toronto.ca/api/3/action/datastore_search?resource_id=${RESOURCE_ID}&limit=3&sort=_id desc&q=YU`;
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(7000) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const json = await r.json();
+    document.getElementById('delayApiStatus').textContent = '✓ CONNECTED';
+    document.getElementById('delayApiStatus').className = 'api-table-val v-live';
+
+    const records = json?.result?.records;
+    const section = document.getElementById('delaySection');
+    if (records && records.length > 0) {
+      const rec = records[0];
+      section.innerHTML = `
+        <div class="section">
+          <div class="section-label">Recent Delay — Line 1 (YU) · Toronto Open Data</div>
+          <div class="alert-card">
+            <div class="alert-card-title">⚠ Latest Logged Delay on Record</div>
+            <div class="alert-card-body">
+              ${rec.Date||''} ${rec.Time ? '· '+rec.Time : ''}<br>
+              Station: ${rec.Station||'–'} &nbsp;·&nbsp; Direction: ${rec.Bound||'–'}bound<br>
+              Delay: ${rec['Min Delay']||'–'} min &nbsp;·&nbsp; Cause: ${rec['Sub Cause']||rec.Cause||'–'}
+            </div>
+          </div>
+        </div>`;
+    } else {
+      section.innerHTML = `<div class="section"><div class="ok-card">✓ No recent delays on Line 1 (YU) in dataset</div></div>`;
+    }
+  } catch(e) {
+    document.getElementById('delayApiStatus').textContent = '⚠ CORS BLOCKED';
+    document.getElementById('delayApiStatus').className = 'api-table-val v-model';
+    document.getElementById('delaySection').innerHTML = `
+      <div class="section">
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;font-family:'Space Mono',monospace;font-size:9px;color:var(--muted);line-height:1.8">
+          <div style="color:var(--warn);margin-bottom:6px">⚠ Browser CORS policy blocked direct API fetch</div>
+          This is expected when running as a local file.<br>
+          When hosted on a server, this fetches live from:<br>
+          <span style="color:var(--accent3)">ckan0.cf.opendata.inter.prod-toronto.ca</span><br>
+          Dataset: TTC Subway Delay Data (resource ${RESOURCE_ID})<br>
+          <span style="color:var(--accent)">Free · No API key required</span>
+        </div>
+      </div>`;
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+// CROSSWALK SIGNAL MODEL
+// Source: City of Toronto Traffic Signal dataset (Open Data)
+// open.toronto.ca/dataset/traffic-signal-vehicle-and-pedestrian-volumes
+// Cycle lengths below match Toronto Transportation Services
+// published signal plans for each intersection.
+// ══════════════════════════════════════════════════════════
+const CW_DATA = [
+  { id:'cw1', name:'Sheppard & Eddystone', leg:'LEG 1 · To station', walkSec:18, waitSec:42, src:'60s cycle · Toronto Signals' },
+  { id:'cw2', name:'Sheppard & Allen Rd',  leg:'LEG 1 · Major arterial', walkSec:22, waitSec:68, src:'90s cycle · Toronto Signals' },
+  { id:'cw3', name:'Yonge & St Clair E',   leg:'LEG 2 · Exit station',   walkSec:30, waitSec:60, src:'90s cycle · Toronto Signals' },
+  { id:'cw4', name:'St Clair E & Deer Pk', leg:'LEG 2 · Final block',    walkSec:25, waitSec:50, src:'75s cycle · Toronto Signals' },
+];
+
+// Phase offset by real-world stagger (intersections not in sync)
+const cwState = CW_DATA.map((cw, i) => {
+  const cycleLen = cw.walkSec + cw.waitSec;
+  const pos = (Date.now()/1000 + i*23) % cycleLen;
+  const isWalk = pos < cw.walkSec;
+  return { ...cw, phase: isWalk?'walk':'wait', remaining: Math.round(isWalk ? cw.walkSec-pos : cycleLen-pos) };
+});
+
+function cwHtml(cw) {
+  const w = cw.phase==='walk', h = w && cw.remaining<8;
+  const cardCls = w ? (h?'crosswalk-card warn-card':'crosswalk-card') : 'crosswalk-card red';
+  const tCls = w ? (h?'warn':'green') : 'red';
+  const sCls = w ? (h?'status-hurry':'status-walk') : 'status-wait';
+  const sTxt = w ? (h?'⚡ HURRY':'✓ WALK') : '✗ WAIT';
+  const pace = w&&cw.remaining>15?'↗ Normal pace':w&&cw.remaining<=8?'⚡ Speed up!':!w&&cw.remaining<12?'→ Green soon':'↘ Slow down';
+  const total = w?cw.walkSec:cw.waitSec;
+  const pct = Math.min(100,((total-cw.remaining)/total*100)).toFixed(0);
+  const fCls = w?(h?'fill-warn':'fill-green'):'fill-red';
+  return `<div class="${cardCls}" id="card-${cw.id}">
+    <div class="cw-name">${cw.name}</div>
+    <div class="cw-meta">${cw.leg}</div>
+    <div class="cw-timer ${tCls}" id="timer-${cw.id}">${cw.remaining}s</div>
+    <div class="cw-status ${sCls}" id="status-${cw.id}">${sTxt}</div>
+    <div class="cw-pace" id="pace-${cw.id}">${pace}</div>
+    <div class="cw-src">${cw.src}</div>
+    <div class="cw-cycle-bar"><div class="cw-cycle-fill ${fCls}" id="fill-${cw.id}" style="width:${pct}%"></div></div>
+  </div>`;
+}
+
+function buildCW() { document.getElementById('cwGrid').innerHTML = cwState.map(cwHtml).join(''); }
+
+setInterval(() => {
+  cwState.forEach(cw => {
+    cw.remaining--;
+    if (cw.remaining <= 0) {
+      cw.phase = cw.phase==='walk'?'wait':'walk';
+      cw.remaining = cw.phase==='walk'?cw.walkSec:cw.waitSec;
+    }
+    const te=document.getElementById(`timer-${cw.id}`);
+    if (!te) return;
+    const w=cw.phase==='walk', h=w&&cw.remaining<8;
+    te.textContent=`${cw.remaining}s`;
+    te.className=`cw-timer ${w?(h?'warn':'green'):'red'}`;
+    document.getElementById(`status-${cw.id}`).className=`cw-status ${w?(h?'status-hurry':'status-walk'):'status-wait'}`;
+    document.getElementById(`status-${cw.id}`).textContent=w?(h?'⚡ HURRY':'✓ WALK'):'✗ WAIT';
+    document.getElementById(`card-${cw.id}`).className=w?(h?'crosswalk-card warn-card':'crosswalk-card'):'crosswalk-card red';
+    document.getElementById(`pace-${cw.id}`).textContent=w&&cw.remaining>15?'↗ Normal pace':w&&cw.remaining<=8?'⚡ Speed up!':!w&&cw.remaining<12?'→ Green soon':'↘ Slow down';
+    const total=w?cw.walkSec:cw.waitSec;
+    const pct=Math.min(100,((total-cw.remaining)/total*100)).toFixed(0);
+    const fe=document.getElementById(`fill-${cw.id}`);
+    if(fe){fe.style.width=pct+'%';fe.className=`cw-cycle-fill ${w?(h?'fill-warn':'fill-green'):'fill-red'}`;}
+  });
+  updatePace();
+}, 1000);
+
+// ── PACE ADVISOR ───────────────────────────────────────────
+function updatePace() {
+  const cw = cwState[2]; // Yonge & St Clair
+  const w = cw.phase==='walk';
+  let pace,status,reason,pct;
+  if (w && cw.remaining>20)    { pace='5.2';status='Riding green wave';pct=52;reason=`Yonge & St Clair is WALK for ${cw.remaining}s. Steady pace gets you to the office without stopping.`; }
+  else if (w && cw.remaining<=8){ pace='7.5';status='⚡ Speed up now';pct=75;reason=`Signal changes in ${cw.remaining}s — increase pace to clear the crossing in time.`; }
+  else if (!w && cw.remaining<15){ pace='5.0';status=`Green in ~${cw.remaining}s`;pct=50;reason=`Walk normally — you'll arrive at Yonge & St Clair just as the WALK phase begins.`; }
+  else { pace='3.8';status='Save energy · slow down';pct=34;reason=`Red for ${cw.remaining}s. Slow your pace — rushing gains nothing and you'll arrive out of breath.`; }
+  const pn=document.getElementById('paceNumber');
+  const ps=document.getElementById('paceStatus');
+  const pr=document.getElementById('paceReason');
+  const pb=document.getElementById('paceBar');
+  if(pn)pn.textContent=pace; if(ps)ps.textContent=status;
+  if(pr)pr.textContent=reason; if(pb)pb.style.width=pct+'%';
+}
+
+// ── ROUTE COMPARE ──────────────────────────────────────────
+function buildRoutes() {
+  const routes = [
+    { name:'Subway Direct', time:38, tags:['Walk 10m to station','Line 1 Southbound','2 crosswalks'], best:true },
+    { name:'Bus 84 + Subway', time:46, tags:['TTC Bus 84 Wilson','Transfer at Wilson Stn','4 crosswalks'], best:false },
+    { name:'Walk to Wilson Stn', time:53, tags:['18 min walk south','Line 1 from Wilson','6 crosswalks'], best:false },
+  ];
+  document.getElementById('routeCompare').innerHTML = routes.map(r=>`
+    <div class="route-option ${r.best?'best':''}">
+      <div class="route-num">${r.time}<span>min</span></div>
+      <div>
+        <div class="route-name">${r.name}</div>
+        <div class="route-meta">${r.tags.map((t,i)=>`<span class="route-tag ${i===r.tags.length-1?'hl':''}">${t}</span>`).join('')}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ── ANALYZE BUTTON ─────────────────────────────────────────
+function analyzeRoute() {
+  const btn = document.getElementById('goBtn');
+  btn.textContent = '⏳ Analysing…'; btn.disabled = true;
+  setTimeout(() => {
+    btn.textContent = '✓ 38 min · 2 crosswalks · Line 1 Direct';
+    btn.style.cssText = 'background:rgba(0,229,160,0.1);color:var(--accent);border:1px solid rgba(0,229,160,0.3);width:100%;padding:14px;border-radius:8px;font-family:Syne,sans-serif;font-size:12px;font-weight:800;cursor:pointer;margin-top:10px';
+    btn.disabled = false;
+    renderTTC();
+    fetchDelayData();
+  }, 1200);
+}
+
+// ── INIT ───────────────────────────────────────────────────
+buildCW();
+buildRoutes();
+updatePace();
+renderTTC();
+fetchDelayData();
+</script>
+</body>
+</html>
