@@ -2,7 +2,7 @@
 
 Mobile-friendly web app for optimizing your Toronto subway commute.
 
-**Live app:** https://YOUR-USERNAME.github.io/crosswalk-yyz
+**Live app:** https://Saxt015.github.io/crosswalk-yyz
 
 ## Features
 - 📅 TTC Line 1 schedule (Toronto Open Data GTFS)
